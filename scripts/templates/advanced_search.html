@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 
 {% load bootstrap4 %}
+{% load bootstrap_icons %}
 
 {% bootstrap_css %}
 {% bootstrap_javascript jquery='full' %}
@@ -19,6 +20,9 @@
     </div>
     {% buttons %}
         <button type="submit" class="btn btn-primary m-1">Submit</button>
+        <button type="submit" name="random" value="1" class="btn btn-primary m-1" title="Open a random script that matches this search">
+            {% bs_icon 'shuffle' %} Random script
+        </button>
     {% endbuttons %}
 </form>
   

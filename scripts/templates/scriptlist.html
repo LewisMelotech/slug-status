@@ -2,6 +2,7 @@
 
 {% load static %}
 {% load bootstrap4 %}
+{% load bootstrap_icons %}
 
 {% block content %}
 
@@ -28,6 +29,13 @@
             <div class="row p-1">
                 {% bootstrap_button 'Filter' button_class='btn-primary' extra_classes="mr-1 btn-shaded-text" %}
                 {% bootstrap_button 'Clear' button_class='btn-primary' href="/" %}
+                {% comment %}
+                    Submits the form as it stands, so the pick honours filters typed but not yet
+                    applied. It comes after Filter, so pressing Enter in a field still filters.
+                {% endcomment %}
+                <button type="submit" name="random" value="1" class="btn btn-primary ml-1" title="Open a random script from these results">
+                    {% bs_icon 'shuffle' %} Random script
+                </button>
                 <div class="col">
                     <p class="font-weight-bold text-right">
                         Results: {{ table.rows|length }}
@@ -37,6 +45,21 @@
         </div>
     </div>
 </form>
+{% endif %}
+
+{% if random_script_not_found %}
+<div class="alert alert-info mt-2" role="alert">
+    No scripts match these filters, so there was nothing to pick a random script from.
+</div>
+{% endif %}
+
+{% if not filter and not search_errors and table.rows %}
+<div class="d-flex align-items-center p-1">
+    <a class="btn btn-primary" href="{{ random_script_url }}" title="Open a random script from these results">
+        {% bs_icon 'shuffle' %} Random script
+    </a>
+    <p class="font-weight-bold ml-auto mb-0">Results: {{ table.rows|length }}</p>
+</div>
 {% endif %}
 
 {% if search_errors %}
