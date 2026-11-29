@@ -1,5 +1,6 @@
 import json as js
 import os
+import random
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -139,6 +140,81 @@ class ScriptOrderToggleMixin:
         return kwargs
 
 
+def script_version_url(script_version: models.ScriptVersion) -> str:
+    """The page for this version, by the script's custom id when it has one.
+
+    The latest version is the script's own page, so it gets the bare script URL; only an
+    older version (reachable when "all versions" is ticked) needs the version in the path.
+    """
+    script = script_version.script
+    name, key = ("script_by_slug", {"slug": script.slug}) if script.slug else ("script", {"pk": script.pk})
+    if not script_version.latest:
+        key["version"] = str(script_version.version)
+    return reverse(name, kwargs=key)
+
+
+def pick_random(queryset):
+    """One row of the queryset chosen uniformly at random, or None if it is empty.
+
+    Counts and then fetches a single row at a random offset, rather than ORDER BY random(),
+    which would have Postgres sort every matching row, script JSON and all, to keep one.
+    """
+    count = queryset.count()
+    if not count:
+        return None
+    return queryset.select_related("script").order_by("pk")[random.randrange(count)]
+
+
+class RandomScriptMixin:
+    """Lets a script list jump to one of its own results at random.
+
+    The list's URL with random=1 added picks from exactly the rows the page would show,
+    filters, search and defaults included, and redirects to that script. Paging and
+    sorting parameters are ignored, since they don't change which scripts match.
+    """
+
+    random_query_parameter = "random"
+    random_script_not_found = False
+
+    def get_random_queryset(self):
+        """The rows the list would show. A plain ListView's queryset is exactly that."""
+        return self.get_queryset()
+
+    def get_random_script_url(self) -> str:
+        query_params = self.request.GET.copy()
+        query_params.pop("page", None)
+        query_params.pop("sort", None)
+        query_params[self.random_query_parameter] = "1"
+        return f"{self.request.path}?{query_params.urlencode()}"
+
+    def get(self, request, *args, **kwargs):
+        if self.random_query_parameter in request.GET:
+            script_version = pick_random(self.get_random_queryset())
+            if script_version is not None:
+                return redirect(script_version_url(script_version))
+            # Nothing matches. Show the (empty) list with these filters, so the visitor can
+            # see why and loosen them, rather than landing somewhere unexplained.
+            self.random_script_not_found = True
+        return super().get(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["random_script_url"] = self.get_random_script_url()
+        context["random_script_not_found"] = self.random_script_not_found
+        return context
+
+
+class FilteredRandomScriptMixin(RandomScriptMixin):
+    """RandomScriptMixin for a FilterView: picks from the filterset's results."""
+
+    def get_random_queryset(self):
+        # The same test FilterView.get applies before it lists anything.
+        filterset = self.get_filterset(self.get_filterset_class())
+        if not filterset.is_bound or filterset.is_valid() or not self.get_strict():
+            return filterset.qs
+        return filterset.queryset.none()
+
+
 class ActiveFilterStyleMixin:
     def get_filterset(self, filterset_class):
         filterset = super().get_filterset(filterset_class)
@@ -156,7 +232,9 @@ class ActiveFilterStyleMixin:
         return filterset
 
 
-class ScriptsListView(ActiveFilterStyleMixin, ScriptOrderToggleMixin, SingleTableMixin, FilterView):
+class ScriptsListView(
+    FilteredRandomScriptMixin, ActiveFilterStyleMixin, ScriptOrderToggleMixin, SingleTableMixin, FilterView
+):
     model = models.ScriptVersion
     template_name = "scriptlist.html"
     table_pagination = {"per_page": 20}
@@ -264,7 +342,12 @@ class PopularityView(ActiveFilterStyleMixin, SingleTableMixin, FilterView):
 
 
 class UserScriptsListView(
-    ActiveFilterStyleMixin, LoginRequiredMixin, ScriptOrderToggleMixin, SingleTableMixin, FilterView
+    FilteredRandomScriptMixin,
+    ActiveFilterStyleMixin,
+    LoginRequiredMixin,
+    ScriptOrderToggleMixin,
+    SingleTableMixin,
+    FilterView,
 ):
     model = models.ScriptVersion
     table_class = tables.UserClocktowerTable
@@ -1452,7 +1535,7 @@ def get_advanced_search_form(**kwargs):
     )
 
 
-class AdvancedSearchResultsView(ScriptOrderToggleMixin, SingleTableView):
+class AdvancedSearchResultsView(RandomScriptMixin, ScriptOrderToggleMixin, SingleTableView):
     """
     Displays the results of an Advanced Search. All of the search criteria are held in the query string (alongside the
     table's own "sort" and "page" parameters) and the search is re-run on every request. This keeps pagination and
@@ -1527,6 +1610,9 @@ class AdvancedSearchView(generic.FormView):
                 values = [value for value in form.data.getlist(name) if value.strip()]
                 if values:
                     params[name] = values
+        # The form's "Random script" button: go straight to one of the matches.
+        if RandomScriptMixin.random_query_parameter in form.data:
+            params[RandomScriptMixin.random_query_parameter] = "1"
         return redirect(f"{reverse('advanced_search_results')}?{urlencode(params, doseq=True)}")
 
 
