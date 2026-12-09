@@ -39,6 +39,41 @@ body {
     background-color: var(--bg-color);
     color: var(--text-color);
 }
+
+/*
+ * Site fonts, loaded from Google Fonts in <head>: Cinzel for headings and display text, Forum for
+ * everything else. Bootstrap's form controls and buttons inherit the body font; tooltips and popovers
+ * set their own, so they are listed here. Badges and buttons keep the body font even inside a heading.
+ *
+ * Forum's lowercase letters are short (x-height 0.42 of the font size, against about 0.5 for the system
+ * fonts it replaces), so at the same size it reads noticeably smaller. font-size-adjust scales it up to
+ * a 0.5 x-height without touching line heights or spacing. Cinzel's x-height is already 0.5, so headings
+ * are unchanged. Form controls reset font-size-adjust through the browser's own `font` rule, hence the
+ * explicit inherit.
+ */
+:root {
+    --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+    --font-body: 'Forum', Georgia, 'Times New Roman', serif;
+}
+body,
+.tooltip,
+.popover,
+.badge,
+.btn {
+    font-family: var(--font-body);
+    font-size-adjust: 0.5;
+}
+input, button, select, optgroup, textarea {
+    font-size-adjust: inherit;
+}
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6,
+.display-1, .display-2, .display-3, .display-4,
+.navbar-brand,
+.modal-title,
+.popover-header {
+    font-family: var(--font-display);
+}
 html[data-theme="dark"] a {
     color: var(--link-color);
 }
@@ -249,6 +284,9 @@ html[data-theme="dark"] .badge-nocturne {
 
 <head>
     <meta name="google-site-verification" content="e7R5G0n4MYvX8KBMqBcy6QS-0sLf-10F6Fp3CULDhVI" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..900&family=Forum&display=swap">
     {% block extra_head %}{% endblock %}
 </head>
 
