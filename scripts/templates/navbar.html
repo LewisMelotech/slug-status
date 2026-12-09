@@ -1,7 +1,14 @@
-{% load i18n bootstrap_icons %}
+{% load i18n static bootstrap_icons %}
 
 <nav class="navbar sticky-top navbar-expand-sm navbar-dark bg-dark">
-    <a class="navbar-brand">BotC Scripts</a>
+    <a class="navbar-brand py-0">
+        {# Still frame for people who ask for reduced motion. The animated AVIF is under half the size of the WebP, which is only for browsers without AVIF. #}
+        <picture>
+            <source media="(prefers-reduced-motion: reduce)" srcset="{% static 'brand/yogsfan-still.webp' %}">
+            <source type="image/avif" srcset="{% static 'brand/yogsfan.avif' %}">
+            <img class="brand-logo" src="{% static 'brand/yogsfan.webp' %}" alt="BOTC Yogsfan+" width="160" height="64">
+        </picture>
+    </a>
     <div class="collapse navbar-collapse" id="navbarSupportedContent">
         <ul class="navbar-nav">
             <li class="nav-item">
